@@ -78,6 +78,7 @@ export const getStopTimes = async (stopId: string) => {
     .sort(
       (a: any, b: any) => a.expectedDepartureTime - b.expectedDepartureTime,
     );
+
   return times;
 };
 
@@ -88,28 +89,37 @@ export const getStopTimes = async (stopId: string) => {
  * @returns An array of short messages describing the current traffic conditions.
  */
 export const getInfoTraffic = async (stopId: string) => {
+  const dateInOneHour = new Date().setHours(new Date().getHours() + 1);
+
   const response = await fetch(
     PRIM_API_URL +
-      "general-message?LineRef=" +
+      "v2/navitia/" +
       stopId +
-      "&InfoChannelRef=Perturbation",
+      "?since=" +
+      new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) +
+      "&until=" +
+      new Date(dateInOneHour).toISOString().replace(/[-:]/g, "").slice(0, 15),
     {
       headers: {
         apiKey: PRIM_API_KEY,
       },
     },
   );
+
   const data: any = await response.json();
 
-  const generalDeliveries =
-    data?.Siri?.ServiceDelivery?.GeneralMessageDelivery || [];
+  const disruption =
+    data.disruptions.find(
+      (d: any) =>
+        d.status === "active" &&
+        !(d.tags ?? []).includes("Ascenseur") &&
+        !(d.tags ?? []).includes("Communication"),
+    ) ?? null;
 
-  return generalDeliveries
-    .flatMap((delivery: any) => delivery.InfoMessage || [])
-    .flatMap((info: any) => info.Content?.Message || [])
-    .filter((msg: any) => msg.MessageType === "SHORT_MESSAGE")
-    .filter((msg: any) => msg.MessageText?.lang === "fr")
-    .map((msg: any) => msg.MessageText?.value);
+  const text =
+    disruption?.messages?.find((m: any) =>
+      (m.channel?.types ?? []).includes("web"),
+    )?.text ?? null;
 };
 
 /**
@@ -190,9 +200,10 @@ export const getKindleBattery = async (
       Authorization: accessToken,
     },
   });
+
   const data: any = await response.json();
 
-  if (data?.data?.battery_charge) {
+  if (typeof data?.data?.battery_charge !== "undefined") {
     return data.data.battery_charge;
   } else {
     throw new Error("Failed to retrieve Kindle battery");
