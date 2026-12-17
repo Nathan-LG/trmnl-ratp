@@ -113,13 +113,15 @@ export const getInfoTraffic = async (stopId: string) => {
       (d: any) =>
         d.status === "active" &&
         !(d.tags ?? []).includes("Ascenseur") &&
-        !(d.tags ?? []).includes("Communication"),
+        (d.category ?? []).includes("Incidents"),
     ) ?? null;
 
   const text =
     disruption?.messages?.find((m: any) =>
       (m.channel?.types ?? []).includes("web"),
     )?.text ?? null;
+
+  return text;
 };
 
 /**
